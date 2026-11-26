@@ -1,0 +1,277 @@
+================================================================================
+SECTION 3: TOOL 1 - GIT, GITHUB & MAVEN (ECLIPSE + CLI)
+================================================================================
+--- A. Git & GitHub Commands (CMD / Git Bash) ---
+1. Configure Git identity:
+   git config --global user.name "provarun146-create"
+   git config --global user.email "your-email@example.com"
+
+2. Clone both repositories:
+   git clone https://github.com/provarun146-create/javacseh.git
+   git clone https://github.com/provarun146-create/cs-e34.git
+
+3. Push changes to GitHub:
+   git status
+   git add .
+   git commit -m "Updated project files"
+   git branch -M main
+   git push -u origin main
+
+--- B. Maven in Eclipse (Experiment 5) ---
+1. Maven Java Project:
+   - File -> New -> Maven Project -> Next -> filter "quickstart" -> select
+     maven-archetype-quickstart -> Next -> enter Group Id & Artifact Id -> Finish.
+   - Build: Right-click project -> Run As -> Maven build... -> Goals: clean package
+     -> Run -> Verify "BUILD SUCCESS" and .jar in target/.
+   - Run: Open App.java -> Right-click -> Run As -> Java Application.
+
+2. Maven Web Project:
+   - File -> New -> Maven Project -> Next -> filter "webapp" -> select
+     maven-archetype-webapp -> Next -> enter Group Id & Artifact Id -> Finish.
+   - Fix JSP error: Right-click project -> Properties -> Targeted Runtimes ->
+     check Apache Tomcat v9.0 -> Apply and Close.
+   - Build: Right-click project -> Run As -> Maven build... -> Goals: clean package
+     -> Run -> Verify "BUILD SUCCESS" and .war in target/.
+   - Run: Right-click project -> Run As -> Run on Server -> Tomcat v9.0 -> Finish.
+
+3. Maven CLI Commands (CMD):
+   mvn clean compile test package
+   (Output: target/javamaven1-0.0.1-SNAPSHOT.jar or target/maven_web_java.war)
+
+
+================================================================================
+SECTION 4: TOOL 2 - JENKINS CI/CD
+================================================================================
+1. Open http://localhost:8080 (if stopped, run `net start jenkins` in Admin CMD).
+2. Verify Tools: Manage Jenkins -> Tools -> check JDK, Git, Maven.
+
+--- Option A: Freestyle Project ---
+1. New Item -> Enter name -> Freestyle project -> OK.
+2. Source Code Management -> Git:
+   - Repository URL: https://github.com/provarun146-create/cs-e34.git
+     (or https://github.com/provarun146-create/javacseh.git)
+   - Branch Specifier: */main
+3. Build Triggers -> Poll SCM -> Schedule: * * * * *
+4. Build Steps -> Invoke top-level Maven targets -> Goals: clean package
+   (OR Execute Windows batch command: `mvn clean package`)
+5. Save -> Build Now -> Click #1 -> Console Output -> Verify "BUILD SUCCESS".
+
+--- Option B: Declarative Pipeline Script ---
+New Item -> Pipeline -> OK -> Pipeline script:
+
+pipeline {
+    agent any
+    stages {
+        stage('Clone') {
+            steps {
+                git branch: 'main', url: 'https://github.com/provarun146-create/cs-e34.git'
+            }
+        }
+        stage('Build') {
+            steps {
+                bat 'mvn clean package'
+            }
+        }
+        stage('Verify') {
+            steps {
+                bat 'dir target'
+            }
+        }
+    }
+}
+
+
+SECTION 5: TOOL 3 - DOCKER & DOCKER COMPOSE
+
+
+--- A. Maven Web App (cs-e34) ---
+1. Dockerfile (inside cs-e34 folder):
+   FROM maven:3.9-eclipse-temurin-17 AS build
+   WORKDIR /app
+   COPY pom.xml .
+   COPY src ./src
+   RUN mvn clean package -DskipTests
+
+   FROM tomcat:9.0-jdk17-temurin
+   RUN rm -rf /usr/local/tomcat/webapps/*
+   COPY --from=build /app/target/maven_web_java.war /usr/local/tomcat/webapps/ROOT.war
+   EXPOSE 8080
+   CMD ["catalina.sh", "run"]
+
+2. Docker Commands:
+   docker build -t maven-web-app:v1 .
+   docker images
+   docker run -d -p 8085:8080 --name web-container maven-web-app:v1
+   docker ps
+   -> Open Browser: http://localhost:8085
+   -> Stop/Remove: docker stop web-container && docker rm web-container
+
+3. docker-compose.yml (inside cs-e34 folder):
+   services:
+     webapp:
+       build: .
+       image: maven-web-app:v1
+       container_name: maven-web-compose
+       ports:
+         - "8085:8080"
+
+   Commands:
+   docker compose up -d --build
+   docker compose ps
+   docker compose down
+
+--- B. Maven Java Console App (javacseh) ---
+1. Dockerfile (inside javacseh folder):
+   FROM maven:3.9-eclipse-temurin-17 AS build
+   WORKDIR /app
+   COPY pom.xml .
+   COPY src ./src
+   RUN mvn clean package -DskipTests
+
+   FROM eclipse-temurin:17-jre
+   WORKDIR /app
+   COPY --from=build /app/target/javamaven1-0.0.1-SNAPSHOT.jar app.jar
+   CMD ["java", "-cp", "app.jar", "com.example1.javamaven1.App"]
+
+2. Commands:
+   docker build -t maven-java-app:v1 .
+   docker run --rm --name java-container maven-java-app:v1
+
+--- Troubleshooting Docker ---
+- Error "unexpected EOF / short read":
+  docker builder prune -af
+  docker build --no-cache -t maven-web-app:v1 .
+
+
+SECTION 6: TOOL 4 - KUBERNETES (MINIKUBE)
+
+--- A. Web App Deployment (cs-e34) ---
+1. Start Minikube (use --kubernetes-version=v1.31.0 if default v1.37 hangs):
+   minikube start --driver=docker --kubernetes-version=v1.31.0 --memory=4096 --cpus=2
+   minikube status
+
+2. Load local Docker image into Minikube (REQUIRED for local images):
+   docker build -t maven-web-app:v1 .
+   minikube image load maven-web-app:v1
+   minikube image ls
+
+3. deployment.yaml:
+   apiVersion: apps/v1
+   kind: Deployment
+   metadata:
+     name: maven-web-deployment
+   spec:
+     replicas: 2
+     selector:
+       matchLabels:
+         app: maven-web
+     template:
+       metadata:
+         labels:
+           app: maven-web
+       spec:
+         containers:
+           - name: maven-web-container
+             image: maven-web-app:v1
+             imagePullPolicy: Never
+             ports:
+               - containerPort: 8080
+
+4. service.yaml:
+   apiVersion: v1
+   kind: Service
+   metadata:
+     name: maven-web-service
+   spec:
+     type: NodePort
+     selector:
+       app: maven-web
+     ports:
+       - protocol: TCP
+         port: 8080
+         targetPort: 8080
+         nodePort: 30080
+
+5. Apply, Verify & Access on Windows:
+   kubectl apply -f deployment.yaml
+   kubectl apply -f service.yaml
+   kubectl get pods
+   minikube service maven-web-service
+kubectl scale deployment maven-web-deployment --replicas=3
+kubectl delete -f service.yaml
+kubectl delete -f deployment.yaml
+minikube stop
+   kubectl port-forward service/maven-web-service 8086:8080
+   -> Open Browser: http://localhost:8086
+   (Note: Use `kubectl port-forward` if `minikube service` times out on 192.168.49.2)
+
+--- B. Java Console App (javacseh) -> Use Kubernetes Job ---
+1. job.yaml:
+   apiVersion: batch/v1
+   kind: Job
+   metadata:
+     name: maven-java-job
+   spec:
+     template:
+       spec:
+         containers:
+           - name: maven-java-container
+             image: maven-java-app:v1
+             imagePullPolicy: Never
+         restartPolicy: Never
+
+2. Commands:
+   minikube image load maven-java-app:v1
+   kubectl apply -f job.yaml
+   kubectl get jobs
+   kubectl logs job/maven-java-job
+
+
+SECTION 7: TOOL 5 - NAGIOS MONITORING
+
+
+1. Start Nagios container:
+   docker run --name nagios-server -d -p 8088:80 jasonrivers/nagios:latest
+   docker ps
+
+2. Open Browser: http://localhost:8088
+   - Username: nagiosadmin
+   - Password: nagios
+   - Click "Hosts" and "Services" under Current Status to show localhost UP
+     (CPU load, Disk space, HTTP, PING, SSH, Processes).
+
+3. Optional - Add Custom WebApp Check (1-liner):
+   docker exec nagios-server bash -c "printf '\ndefine service {\n use generic-service\n host_name localhost\n service_description WebApp-8085\n check_command check_http!-I host.docker.internal -p 8085\n}\n' >> /opt/nagios/etc/objects/localhost.cfg"
+   docker restart nagios-server
+
+4. Cleanup:
+   docker stop nagios-server && docker rm nagios-server
+
+
+
+SECTION 8: TOOL 6 - AWS EC2 CLOUD DEPLOYMENT
+
+1. AWS Academy -> Start Lab -> Click green "AWS" badge -> Open EC2 Console.
+2. Launch Instance:
+   - Name: se-lab-webapp
+   - AMI: Ubuntu Server 24.04 LTS (or 22.04 LTS)
+   - Instance Type: t2.micro or t3.micro
+   - Key Pair: Proceed without a key pair
+   - Firewall / Security Group: Allow SSH (22), HTTP (80), HTTPS (443) from 0.0.0.0/0
+3. Select instance -> Connect -> EC2 Instance Connect -> Connect.
+4. Run commands in Ubuntu terminal (Docker method):
+   sudo apt update && sudo apt install -y docker.io git
+   sudo systemctl start docker
+   git clone https://github.com/provarun146-create/cs-e34.git
+   cd cs-e34
+   sudo docker build -t maven-web-app:v1 .
+   sudo docker run -d -p 80:8080 --name webapp maven-web-app:v1
+   sudo docker ps
+5. Open Browser: http://<YOUR-EC2-PUBLIC-IP>
+   (Alternative Tomcat method without Docker:
+    sudo apt install -y openjdk-17-jdk maven tomcat9 git
+    mvn clean package && sudo cp target/maven_web_java.war /var/lib/tomcat9/webapps/ROOT.war
+    sudo systemctl restart tomcat9 -> open http://<PUBLIC-IP>:8080)
+6. After Demo: Stop EC2 instance / End Lab in AWS Academy to save credits.
+
+
