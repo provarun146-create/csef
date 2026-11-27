@@ -158,6 +158,10 @@ SECTION 5: TOOL 3 - DOCKER & DOCKER COMPOSE
   docker builder prune -af
   docker build --no-cache -t maven-web-app:v1 .
 
+save image to dockeer hub:
+docker build -t carimage:<YourRollNo> .
+docker tag carimage:<YourRollNo> <YourDockerHubUsername>/carimage:<YourRollNo>
+docker push <YourDockerHubUsername>/carimage:<YourRollNo>
 
 SECTION 6: TOOL 4 - KUBERNETES (MINIKUBE)
 
