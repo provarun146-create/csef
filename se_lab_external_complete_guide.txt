@@ -58,6 +58,22 @@ SECTION 4: TOOL 2 - JENKINS CI/CD
 
 --- Option B: Declarative Pipeline Script ---
 New Item -> Pipeline -> OK -> Pipeline script:
+node{
+    stage("Git checkout"){
+        git branch:"main",
+        url:"https://github.com/provarun146-create/cs-e34"
+    }
+    stage("build"){
+        bat "mvn clean install"
+    }
+    stage("test"){
+        bat "mvn test"
+    }
+    stage("package"){
+        bat "mvn package"
+    }
+}
+
 
 pipeline {
     agent any
@@ -274,4 +290,7 @@ SECTION 8: TOOL 6 - AWS EC2 CLOUD DEPLOYMENT
     sudo systemctl restart tomcat9 -> open http://<PUBLIC-IP>:8080)
 6. After Demo: Stop EC2 instance / End Lab in AWS Academy to save credits.
 
-
+sudo apt update
+sudo apt install -y openjdk-17-jdk maven tomcat9 nginx git
+sudo systemctl status tomcat9 --no-pager
+sudo systemctl status nginx --no-pager
